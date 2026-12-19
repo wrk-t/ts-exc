@@ -50,6 +50,38 @@ async create(@Body() data: CreateDto) {
 
 `HttpException`, `Exception`, `BaseException`, `ValidationErrorDto`
 
+## Error details
+
+Every error DTO extends `Exception` and carries two separate bags of context:
+
+- `details(info)` — **server-only debug context** stored on `exception.debug`.
+  It is never part of the response. Use it for causes, stacks, database
+  errors, tokens and other diagnostic material.
+- `exposeDetails(info)` — **client-visible context** stored on
+  `exception.exposedDetails`. The consuming HTTP exception filter serializes
+  it as the top-level `details` object of the error body:
+
+  ```json
+  {
+    "statusCode": 400,
+    "message": "errors.workflow_invalid",
+    "error": "BadRequest",
+    "details": { "reason": "module_required", "moduleId": null }
+  }
+  ```
+
+Both methods merge into their own bag and return `this` for chaining. They do
+not populate each other: `exposeDetails()` never writes `debug`, and
+`details()` never reaches the response. Keep client details additive, safe
+and intentional — reasons, issues and the context a client needs to render
+the error, never raw causes, stack traces, database errors or secrets.
+
+```ts
+throw new BadRequestDto("errors.workflow_invalid")
+  .exposeDetails({ reason: "module_required" })
+  .details({ cause: rawError });
+```
+
 ## Middleware
 
 ```ts
